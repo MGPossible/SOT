@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SOT – Somebody Out There · Space Idle</title>
+  <meta name="description" content="Space-Idle-Game: Entdecke Sektoren, outgrade deine Basis und besiege Raumkämpfe – dein Fortschritt wird im Browser gespeichert.">
+  <meta name="theme-color" content="#0a0e1a">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🚀</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <div class="brand">🚀 <span class="brand-name">SOT</span> <span class="brand-sub">Somebody Out There</span></div>
+    <div class="resources">
+      <div class="res" title="Credits – Währung für Gebäude und Schiffe">
+        <span class="res-icon">₡</span>
+        <span class="res-value"><b id="v-credits">0</b> <small id="v-cps">+0/s</small></span>
+      </div>
+      <div class="res" title="Forschungspunkte – für Technologies">
+        <span class="res-icon res-research">◆</span>
+        <span class="res-value"><b id="v-research">0</b> <small id="v-rps">+0/s</small></span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="save-indicator" class="save-indicator" title="Der Spielstand wird automatisch im Browser gespeichert">💾</span>
+      <button class="icon-btn" data-action="open-settings" title="Einstellungen">⚙️</button>
+    </div>
+  </header>
+
+  <nav id="tabs" aria-label="Hauptnavigation">
+    <button data-action="tab" data-tab="overview" class="active">🏠 Übersicht</button>
+    <button data-action="tab" data-tab="base">🏭 Basis</button>
+    <button data-action="tab" data-tab="research">🧪 Forschung</button>
+    <button data-action="tab" data-tab="explore">🧭 Erforschung</button>
+    <button data-action="tab" data-tab="fleet">⚔️ Flotte</button>
+    <button data-action="tab" data-tab="codex">📖 Kodex</button>
+  </nav>
+
+  <main id="tab-content"><!-- wird von js/ui.js gerendert --></main>
+
+  <footer class="footbar">
+    <span id="footer-status">Auto-Speichern aktiv</span>
+    <span class="foot-links">
+      <button class="link-btn" data-action="save-now">💾 Jetzt speichern</button>
+      <button class="link-btn" data-action="open-settings">⚙️ Einstellungen</button>
+    </span>
+  </footer>
+
+  <div id="toasts" aria-live="polite"></div>
+  <div id="modal-root"></div>
+
+  <noscript>
+    <div class="noscript-box">Für SOT – Somebody Out There bitte JavaScript aktivieren.</div>
+  </noscript>
+
+  <script src="js/data.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

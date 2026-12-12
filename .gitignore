@@ -1,0 +1,16 @@
+# Betriebssystem
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Editoren / temporäre Dateien
+*.swp
+*~
+*.tmp
+
+# Node (nur für dev-server.js nötig, wird nicht ins Spiel geladen)
+node_modules/
+
+# temporäre Test-Hilfsdateien
+_gen_testsave.js
+_setup_offline.html
