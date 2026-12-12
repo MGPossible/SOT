@@ -23,7 +23,10 @@ http.createServer(function (req, res) {
   if (!file.startsWith(root)) { res.writeHead(403); res.end("forbidden"); return; }
   fs.readFile(file, function (err, data) {
     if (err) { res.writeHead(404); res.end("404"); return; }
-    res.writeHead(200, { "Content-Type": types[path.extname(file).toLowerCase()] || "application/octet-stream" });
+    res.writeHead(200, {
+      "Content-Type": types[path.extname(file).toLowerCase()] || "application/octet-stream",
+      "Cache-Control": "no-store",
+    });
     res.end(data);
   });
 }).listen(8123, function () {

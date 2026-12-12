@@ -71,6 +71,34 @@ const UI = (function () {
   }
 
   /* ------------------------------------------------------------------
+     Live-Nachziehen der Kauf-Buttons
+     Passives Einkommen ändert Game.version nicht – ohne dieses
+     Nachziehen blieben Buttons disabled, bis zum nächsten Re-Render
+     (z. B. durch einen Tabwechsel). Darum disabled-Status hier im
+     250-ms-Takt nachjustieren; im "Max"-Modus wird stattdessen ein
+     komplettes Re-Render ausgelöst, damit die n×-Angabe stimmt.
+     ------------------------------------------------------------------ */
+  function refreshAfford() {
+    const s = Game.state;
+    if (!s) return;
+    const isMax = s.settings.buyAmount === "max";
+    let needsRender = false;
+    document.querySelectorAll("#tab-content button[data-cost]").forEach(function (b) {
+      if (b.dataset.lock) return; // z. B. Tech ohne Voraussetzungen bleibt gesperrt
+      const cost = parseFloat(b.dataset.cost);
+      if (!isFinite(cost)) return;
+      const have = b.dataset.action === "buy-tech" ? s.research : s.credits;
+      const afford = have >= cost;
+      if (b.disabled === !afford) return; // Zustand bereits korrekt
+      const isBulkBuy = b.dataset.action === "buy-building" || b.dataset.action === "buy-ship";
+      if (isMax && isBulkBuy) { needsRender = true; return; }
+      b.disabled = !afford;
+      b.classList.toggle("primary", afford);
+    });
+    if (needsRender) render();
+  }
+
+  /* ------------------------------------------------------------------
      Haupt-Render
      ------------------------------------------------------------------ */
 
@@ -178,7 +206,7 @@ const UI = (function () {
           '<span class="rate">' + rate + "</span>" +
           desc +
         "</div>" +
-        '<button class="btn ' + (info.afford ? "primary" : "") + '" data-action="buy-' + kind + '" data-id="' + def.id + '"' + (info.afford ? "" : " disabled") + ">" +
+        '<button class="btn ' + (info.afford ? "primary" : "") + '" data-action="buy-' + kind + '" data-id="' + def.id + '" data-cost="' + Math.ceil(info.cost) + '"' + (info.afford ? "" : " disabled") + ">" +
           label + " · ₡ " + fmtNum(Math.ceil(info.cost)) +
         "</button>" +
       "</div>";
@@ -229,7 +257,7 @@ const UI = (function () {
           '<div class="tech-head"><span>' + t.icon + "</span><b>" + esc(t.name) + "</b>" + badge + "</div>" +
           '<p class="desc">' + esc(t.desc) + "</p>" +
           (owned ? "" :
-            '<button class="btn ' + (reqsOk && afford ? "primary" : "") + '" data-action="buy-tech" data-id="' + t.id + '"' + (reqsOk && afford ? "" : " disabled") + ">" +
+            '<button class="btn ' + (reqsOk && afford ? "primary" : "") + '" data-action="buy-tech" data-id="' + t.id + '" data-cost="' + t.cost + '"' + (reqsOk ? "" : ' data-lock="1"') + (reqsOk && afford ? "" : " disabled") + ">" +
               "Erforschen · ◆ " + fmtNum(t.cost) +
             "</button>") +
           (!reqsOk ? '<p class="req-hint">Benötigt: ' + reqNames.map(esc).join(", ") + "</p>" : "") +
@@ -304,7 +332,7 @@ const UI = (function () {
             "</div>" +
             '<p class="desc">' + esc(def.desc) + "</p>" +
             (prevCleared
-              ? '<div class="sector-actions"><button class="btn ' + (s.credits >= def.unlockCost ? "primary" : "") + '" data-action="unlock-sector" data-i="' + i + '"' + (canBuy && s.credits >= def.unlockCost ? "" : " disabled") + ">" +
+              ? '<div class="sector-actions"><button class="btn ' + (s.credits >= def.unlockCost ? "primary" : "") + '" data-action="unlock-sector" data-i="' + i + '" data-cost="' + def.unlockCost + '"' + (canBuy ? "" : ' data-lock="1"') + (canBuy && s.credits >= def.unlockCost ? "" : " disabled") + ">" +
                   "Freischalten · ₡ " + fmtNum(def.unlockCost) + "</button></div>"
               : '<p class="req-hint">Schließe zuerst den vorherigen Sektor ab.</p>') +
           "</div>";
@@ -715,6 +743,7 @@ const UI = (function () {
         render();
       }
       updateHud();
+      refreshAfford();
     }, 250);
   }
 

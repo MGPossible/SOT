@@ -12,6 +12,25 @@
 <body>
   <canvas id="starfield" aria-hidden="true"></canvas>
 
+  <!-- Deko-Animationen links/rechts (nur auf breiten Viewports sichtbar) -->
+  <div id="side-l" class="side-rail" aria-hidden="true">
+    <div class="sd-planet"></div>
+    <div class="sd-ring sd-ring-a"><i></i></div>
+    <div class="sd-ring sd-ring-b"><i></i></div>
+    <div class="sd-star s1"></div>
+    <div class="sd-star s2"></div>
+    <div class="sd-star s3"></div>
+    <div class="sd-comet"></div>
+  </div>
+  <div id="side-r" class="side-rail" aria-hidden="true">
+    <div class="sd-radar"><div class="sd-beam"></div></div>
+    <div class="sd-probe"><i class="sd-body"></i><i class="sd-wing w1"></i><i class="sd-wing w2"></i><i class="sd-beacon"></i></div>
+    <div class="sd-star s4"></div>
+    <div class="sd-star s5"></div>
+    <div class="sd-star s6"></div>
+    <div class="sd-shoot"></div>
+  </div>
+
   <header class="topbar">
     <div class="brand">🚀 <span class="brand-name">SOT</span> <span class="brand-sub">Somebody Out There</span></div>
     <div class="resources">
