@@ -87,7 +87,10 @@ const UI = (function () {
       if (b.dataset.lock) return; // z. B. Tech ohne Voraussetzungen bleibt gesperrt
       const cost = parseFloat(b.dataset.cost);
       if (!isFinite(cost)) return;
-      const have = b.dataset.action === "buy-tech" ? s.research : s.credits;
+      let have;
+      if (b.dataset.cur === "research") have = s.research;
+      else if (b.dataset.cur === "epoch") have = Game.epochInfo().stock;
+      else have = s.credits;
       const afford = have >= cost;
       if (b.disabled === !afford) return; // Zustand bereits korrekt
       const isBulkBuy = b.dataset.action === "buy-building" || b.dataset.action === "buy-ship";
@@ -114,6 +117,7 @@ const UI = (function () {
       case "base":     root.innerHTML = viewBase(s); break;
       case "research": root.innerHTML = viewResearch(s); break;
       case "explore":  root.innerHTML = viewExplore(s); break;
+      case "epoch":    root.innerHTML = viewEpoch(s); break;
       case "fleet":    root.innerHTML = viewFleet(s); break;
       case "codex":    root.innerHTML = viewCodex(s); break;
       default:         root.innerHTML = viewOverview(s);
@@ -395,6 +399,107 @@ const UI = (function () {
   }
 
   /* ------------------------------------------------------------------
+     Tab: Epochen der Menschheit
+     ------------------------------------------------------------------ */
+
+  function viewEpoch(s) {
+    const inf = Game.epochInfo();
+
+    if (inf.finished) {
+      return '' +
+        '<div class="card">' +
+          "<h2>📜 Epochen der Menschheit</h2>" +
+          '<p class="desc">Alle 32 Epochen der Chronik sind gespielt – von den ersten Menschenaffen bis zum ' +
+          'Zeitalter der Universen. Euer Vermächtnis: +' + Math.round(inf.idx * 2) +
+          ' % Credits und Forschung. Das All wartet weiterhin auf Proxima Centauri…</p>' +
+        "</div>";
+    }
+
+    const e = inf.def;
+    const cont = !!DATA.epochContRes[e.res.id];
+    const need = inf.need;
+    const stageLeft = inf.stage >= inf.stages;
+    const canStage = !inf.running && !stageLeft && inf.stock >= need;
+
+    const stageBtn = (inf.running || stageLeft)
+      ? ""
+      : '<button class="btn primary" data-action="start-stage" data-cost="' + need + '" data-cur="epoch"' + (canStage ? "" : " disabled") + ">" +
+          "⏳ Stufe " + (inf.stage + 1) + "/" + inf.stages + " vorantreiben (" + fmtTime(e.stageSec) + ")" +
+        "</button>";
+
+    const stageBar = inf.running
+      ? '<div class="exp-row">' +
+          "<span>⏳ Stufe " + (inf.stage + 1) + "</span>" +
+          '<div class="prog"><div class="prog-fill" data-exp-bar data-exp-end="' + (Date.now() + inf.remainMs) +
+            '" data-exp-dur="' + (e.stageSec * 1000) + '" style="width:' +
+            (100 - (inf.remainMs / (e.stageSec * 1000)) * 100).toFixed(1) + '%"></div></div>' +
+          '<span data-exp-left>' + fmtTime(inf.remainMs / 1000) + "</span>" +
+        "</div>"
+      : "";
+
+    const bizRate = 0.6 * Math.pow(2.2, inf.idx);
+    const bizRow = '' +
+      '<div class="buy-row">' +
+        '<div class="buy-icon">' + e.icon + "</div>" +
+        '<div class="buy-info">' +
+          "<b>" + esc(e.biz) + '</b> <span class="owned">' + inf.bizOwned + "</span>" +
+          '<span class="rate">+' + fmtNum(bizRate) + " " + e.res.icon + "/s</span>" +
+          '<p class="desc">Erzeugt ' + esc(e.res.name) + " für die Stufen dieser Epoche.</p>" +
+        "</div>" +
+        '<button class="btn ' + (s.credits >= inf.bizCost ? "primary" : "") + '" data-action="buy-epb" data-cost="' + inf.bizCost + '"' + (s.credits >= inf.bizCost ? "" : " disabled") + ">" +
+          "Ausbau · ₡ " + fmtNum(inf.bizCost) +
+        "</button>" +
+      "</div>";
+
+    const achChips = e.ach.map(function (a) { return '<span class="badge dim">' + esc(a) + "</span>"; }).join(" ");
+
+    const encs = s.encounters.filter(function (enc) { return enc.ep === inf.idx; })
+      .map(function (enc) { return encounterCard(enc, s); }).join("");
+
+    const past = [];
+    for (let i = 0; i < inf.idx; i++) {
+      const pe = DATA.epochs[i];
+      const stock = s.epoch.res[pe.res.id] || 0;
+      let status;
+      if (DATA.epochContRes[pe.res.id]) {
+        status = "fortbesteht" + (stock > 0 ? " · Lager " + fmtNum(Math.floor(stock)) : "");
+      } else {
+        const mult = Game.epochResMult(i);
+        status = "verblasst ×" + (mult <= 0.05 ? "0,05" : mult.toFixed(2).replace(".", ","));
+      }
+      past.push('<p class="story-line dim">' + pe.icon + " <b>" + esc(pe.name) + "</b> (" + esc(pe.years) + ") · " +
+        pe.res.icon + " " + esc(pe.res.name) + ": " + status + "</p>");
+    }
+
+    return '' +
+      '<div class="card">' +
+        "<h2>📜 Epochen der Menschheit</h2>" +
+        '<p class="hint">Epoche ' + (inf.idx + 1) + " / " + inf.total +
+        " · Epochen-Vererbung: +" + Math.round(inf.idx * 2) + " % Credits &amp; Forschung</p>" +
+      "</div>" +
+      '<div class="card">' +
+        '<div class="sector-head">' +
+          "<span>" + e.icon + "</span><h3>" + esc(e.name) + "</h3>" +
+          '<span class="badge">' + esc(e.years) + "</span>" +
+        "</div>" +
+        '<p class="threat-line">Ressource: ' + e.res.icon + " <b>" + esc(e.res.name) + "</b> · Lager: <b>" +
+          fmtNum(Math.floor(inf.stock)) + "</b> · Produktion: <b>+" + fmtNum(inf.rate) + "/s</b>" +
+          (cont ? ' · <span class="badge ok">fortbestehend</span>' : "") + "</p>" +
+        (stageLeft
+          ? '<p class="threat-line">👑 Alle Stufen gespielt – der Epochen-Wächter muss besiegt werden!</p>'
+          : '<p class="prog-label">Stufe ' + inf.stage + " / " + inf.stages + " abgeschlossen · nächste Stufe kostet " +
+            fmtNum(need) + " " + e.res.icon + "</p>") +
+        stageBar +
+        '<div class="sector-actions btn-row">' + stageBtn + "</div>" +
+        bizRow +
+        '<p class="req-hint">Errungenschaften: ' + achChips + "</p>" +
+        '<p class="req-hint">Feinde: ' + esc(e.foes.join(", ")) + "</p>" +
+        encs +
+      "</div>" +
+      (past.length ? '<div class="card"><h2>Vergangene Epochen</h2>' + past.join("") + "</div>" : "");
+  }
+
+  /* ------------------------------------------------------------------
      Tab: Flotte
      ------------------------------------------------------------------ */
 
@@ -550,7 +655,11 @@ const UI = (function () {
       extra += '<p class="battle-result-line">Verluste: <b>' + b.losses.total + (b.losses.total === 1 ? " Schiff" : " Schiffe") + "</b></p>";
     }
     if (r.result === "win" && b.enc.kind === "boss") {
-      extra += '<p class="battle-result-line">👑 Der Sektor ist gesichert! Eine neue Bossgeschichte liegt im Kodex.</p>';
+      if (Number.isInteger(b.enc.ep)) {
+        extra += '<p class="battle-result-line">👑 Der Epochen-Wächter ist besiegt! Eine ganze Epoche geht jetzt in die Geschichte ein.</p>';
+      } else {
+        extra += '<p class="battle-result-line">👑 Der Sektor ist gesichert! Eine neue Bossgeschichte liegt im Kodex.</p>';
+      }
     }
 
     openModal(
@@ -679,6 +788,12 @@ const UI = (function () {
         }
         case "flee":
           Game.flee(el.dataset.uid);
+          break;
+        case "buy-epb":
+          Game.buyEpochBuilding();
+          break;
+        case "start-stage":
+          Game.startStage();
           break;
         case "manual-click": {
           const p = Game.manualClick();

@@ -40,6 +40,7 @@ const Game = (function () {
       }),
       expeditions: [],
       encounters: [],
+      epoch: { idx: 0, stage: 0, stageEnd: 0, stageDur: 0, bossSpawned: false, res: {}, biz: {} },
       stats: {
         totalCredits: 0, totalResearch: 0, expeditions: 0,
         battlesWon: 0, battlesLost: 0, shipsLost: 0, playtime: 0,
@@ -96,12 +97,15 @@ const Game = (function () {
     if (Array.isArray(saved.encounters)) {
       fresh.encounters = saved.encounters
         .filter(function (e) {
-          return isPlainObject(e) && e.uid && Number.isInteger(e.sector) &&
-            e.sector >= 0 && e.sector < DATA.sectors.length;
+          return isPlainObject(e) && e.uid &&
+            ((Number.isInteger(e.sector) && e.sector >= 0 && e.sector < DATA.sectors.length) ||
+             (Number.isInteger(e.ep) && e.ep >= 0 && e.ep < DATA.epochs.length));
         })
         .map(function (e) {
           return {
-            uid: String(e.uid), sector: e.sector,
+            uid: String(e.uid),
+            sector: Number.isInteger(e.sector) ? e.sector : -1,
+            ep: Number.isInteger(e.ep) ? e.ep : undefined,
             kind: e.kind === "boss" ? "boss" : "normal",
             name: String(e.name || "Unbekannt"),
             atk: Math.max(0, num(e.atk, 1)), hp: Math.max(1, num(e.hp, 1)),
@@ -124,11 +128,28 @@ const Game = (function () {
       for (const k of Object.keys(saved.codex)) if (saved.codex[k]) fresh.codex[k] = true;
     }
 
+    if (isPlainObject(saved.epoch)) {
+      const se = saved.epoch;
+      fresh.epoch.idx = Math.min(DATA.epochs.length, Math.max(0, Math.floor(num(se.idx, 0))));
+      fresh.epoch.stage = Math.max(0, Math.floor(num(se.stage, 0)));
+      fresh.epoch.stageEnd = Math.max(0, num(se.stageEnd, 0));
+      fresh.epoch.stageDur = Math.max(0, num(se.stageDur, 0));
+      fresh.epoch.bossSpawned = !!se.bossSpawned;
+      if (isPlainObject(se.res)) {
+        for (const k of Object.keys(se.res)) fresh.epoch.res[k] = Math.max(0, num(se.res[k], 0));
+      }
+      if (isPlainObject(se.biz)) {
+        for (const k of Object.keys(se.biz)) fresh.epoch.biz[k] = Math.max(0, Math.floor(num(se.biz[k], 0)));
+      }
+      const edef = DATA.epochs[fresh.epoch.idx];
+      if (edef) fresh.epoch.stage = Math.min(fresh.epoch.stage, edef.stages);
+    }
+
     if (isPlainObject(saved.settings)) {
       fresh.settings.lastSave = num(saved.settings.lastSave, nowMs());
       const ba = saved.settings.buyAmount;
       fresh.settings.buyAmount = (ba === 1 || ba === 10 || ba === 100 || ba === "max") ? ba : 1;
-      const tabs = ["overview", "base", "research", "explore", "fleet", "codex"];
+      const tabs = ["overview", "base", "research", "explore", "epoch", "fleet", "codex"];
       if (tabs.indexOf(saved.settings.tab) >= 0) fresh.settings.tab = saved.settings.tab;
     }
 
@@ -184,6 +205,17 @@ const Game = (function () {
     const b = state.bonus || { credits: 0, research: 0 };
     m.credits *= 1 + (b.credits || 0);
     m.research *= 1 + (b.research || 0);
+    // Epochen-Vermächtnis: je abgeschlossene Epoche +2 % Credits & Forschung
+    const eIdx = state.epoch ? state.epoch.idx : 0;
+    m.credits *= 1 + 0.02 * eIdx;
+    m.research *= 1 + 0.02 * eIdx;
+    // Fortbestehende Ressourcen (Gold, Daten, Deuterium) als Lagerbonus
+    let legacy = 0;
+    const ers = state.epoch ? state.epoch.res : {};
+    for (const rid in DATA.epochContRes) {
+      legacy += Math.min(0.15, (ers[rid] || 0) / 2000);
+    }
+    m.credits *= 1 + Math.min(0.3, legacy);
     return m;
   }
 
@@ -531,13 +563,15 @@ const Game = (function () {
       state.stats.battlesWon++;
       state.encounters.splice(idx, 1);
       rewards = { credits: c, research: r };
-      if (enc.kind === "boss") {
+      if (enc.kind === "boss" && enc.sector >= 0) {
         const st = state.sectors[enc.sector];
         st.cleared = true;
         st.explored = 100;
         state.codex["boss_" + enc.sector] = true;
         addLog("🏆 Boss besiegt: " + enc.name + "! Sektor „" + DATA.sectors[enc.sector].name + "“ gesichert.", "good");
         toastMsg("Sektor gesichert: " + DATA.sectors[enc.sector].name, "success");
+      } else if (enc.kind === "boss" && Number.isInteger(enc.ep)) {
+        advanceEpoch();
       } else {
         addLog("⚔️ Sieg über " + enc.name + " (+" + fmtNum(c) + " ₡, +" + fmtNum(r) + " ◆).", "good");
       }
@@ -605,6 +639,165 @@ const Game = (function () {
   }
 
   /* ------------------------------------------------------------------
+     Epochen der Menschheit
+     Ressourcen alter Epochen verblassen (×0,5 pro Epoche), außer
+     fortbestehende (Gold, Daten, Deuterium). Stufen kosten Ressource
+     + Zeit; nach der letzten Stufe wacht ein Epochen-Wächter (Boss),
+     der besiegt werden muss, damit die nächste Epoche beginnt.
+     ------------------------------------------------------------------ */
+
+  function epochDef() {
+    return DATA.epochs[Math.min(state.epoch.idx, DATA.epochs.length - 1)];
+  }
+
+  function epochRateFor(epIdx) {
+    return 0.6 * Math.pow(2.2, epIdx);
+  }
+
+  function epochResMult(epIdx) {
+    const e = DATA.epochs[epIdx];
+    if (!e || DATA.epochContRes[e.res.id]) return 1;
+    const delta = state.epoch.idx - epIdx;
+    if (delta <= 0) return 1;
+    return Math.max(0.05, Math.pow(0.5, delta));
+  }
+
+  function epochResRateFor(resId) {
+    let r = 0;
+    for (let i = 0; i < DATA.epochs.length; i++) {
+      const e = DATA.epochs[i];
+      if (e.res.id !== resId) continue;
+      const own = state.epoch.biz["ep" + i] || 0;
+      if (own) r += own * epochRateFor(i) * epochResMult(i);
+    }
+    return r;
+  }
+
+  function epochNeed(stage) {
+    const e = epochDef();
+    return Math.ceil(30 * Math.pow(2.2, e.idx) * Math.pow(stage + 1, 1.6));
+  }
+
+  function epochBizCost(epIdx, owned) {
+    return Math.ceil(60 * Math.pow(2.2, epIdx) * Math.pow(1.15, owned));
+  }
+
+  function epochInfo() {
+    const st = state.epoch;
+    const finished = st.idx >= DATA.epochs.length;
+    const e = epochDef();
+    const running = st.stageEnd > 0;
+    const owned = st.biz["ep" + st.idx] || 0;
+    return {
+      def: finished ? null : e,
+      idx: st.idx,
+      total: DATA.epochs.length,
+      stage: st.stage,
+      stages: finished ? 0 : e.stages,
+      stageSec: finished ? 0 : e.stageSec,
+      running: running,
+      remainMs: running ? Math.max(0, st.stageEnd - nowMs()) : 0,
+      need: finished ? 0 : epochNeed(st.stage),
+      stock: finished ? 0 : (st.res[e.res.id] || 0),
+      rate: finished ? 0 : epochResRateFor(e.res.id),
+      bizOwned: finished ? 0 : owned,
+      bizCost: finished ? 0 : epochBizCost(st.idx, owned),
+      finished: finished,
+    };
+  }
+
+  function buyEpochBuilding() {
+    const st = state.epoch;
+    if (st.idx >= DATA.epochs.length) return false;
+    const owned = st.biz["ep" + st.idx] || 0;
+    const cost = epochBizCost(st.idx, owned);
+    if (state.credits < cost) { toastMsg("Nicht genug Credits für den Epochen-Betrieb.", "warn"); return false; }
+    state.credits -= cost;
+    st.biz["ep" + st.idx] = owned + 1;
+    addLog("🏗️ " + epochDef().biz + " erweitert (" + (owned + 1) + " im Betrieb).", "good");
+    bump();
+    return true;
+  }
+
+  function startStage() {
+    const st = state.epoch;
+    if (st.idx >= DATA.epochs.length) return false;
+    if (st.stageEnd > 0) return false;
+    const e = epochDef();
+    if (st.stage >= e.stages) { toastMsg("Der Epochen-Wächter hält die Stufe auf – besiege ihn!", "warn"); return false; }
+    const need = epochNeed(st.stage);
+    if ((st.res[e.res.id] || 0) < need) {
+      toastMsg("Zu wenig " + e.res.name + " für Stufe " + (st.stage + 1) + ".", "warn");
+      return false;
+    }
+    st.res[e.res.id] -= need;
+    st.stageEnd = nowMs() + e.stageSec * 1000;
+    st.stageDur = e.stageSec * 1000;
+    addLog("⏳ Stufe " + (st.stage + 1) + "/" + e.stages + " von „" + e.name + "“ läuft (" + fmtTime(e.stageSec) + ").", "");
+    bump();
+    return true;
+  }
+
+  function spawnEpochEncounter(kind) {
+    const e = epochDef();
+    const i = state.epoch.idx;
+    const boss = kind === "boss";
+    const names = boss ? [e.foes[e.foes.length - 1]] : e.foes.slice(0, -1);
+    const enc = {
+      uid: uidGen(), ep: i, kind: kind,
+      name: names[Math.floor(Math.random() * names.length)],
+      atk: Math.round(8 * Math.pow(1.75, i) * (boss ? 3 : 1) * (0.9 + Math.random() * 0.2)),
+      hp: Math.round(60 * Math.pow(1.8, i) * (boss ? 6 : 1) * (0.9 + Math.random() * 0.2)),
+      credits: Math.round(40 * Math.pow(2.2, i) * (boss ? 5 : 1)),
+      research: Math.round(15 * Math.pow(2.2, i) * (boss ? 4 : 1)),
+      spawnedAt: nowMs(),
+    };
+    state.encounters.push(enc);
+    if (boss) {
+      addLog("👑 Epochen-Wächter " + enc.name + " stellt euch vor der letzten Schwelle!", "warn");
+      toastMsg("Epoche-Wächter: " + enc.name, "warn");
+    } else {
+      addLog("👁️ Feind aus „" + e.name + "“ gesichtet: " + enc.name + ".", "warn");
+    }
+    return enc;
+  }
+
+  function completeStage() {
+    const st = state.epoch;
+    const e = epochDef();
+    st.stageEnd = 0;
+    st.stage++;
+    const reward = Math.round(25 * Math.pow(2.2, st.idx) * st.stage);
+    state.credits += reward;
+    state.stats.totalCredits += reward;
+    addLog("✅ Stufe " + st.stage + "/" + e.stages + " von „" + e.name + "“ abgeschlossen (+" + fmtNum(reward) + " ₡).", "good");
+    if (st.stage >= e.stages && !st.bossSpawned) {
+      st.bossSpawned = true;
+      spawnEpochEncounter("boss");
+    } else if (st.stage < e.stages && st.stage % 2 === 1 && state.encounters.length < 8) {
+      spawnEpochEncounter("normal");
+    }
+    checkAchievements();
+    bump();
+  }
+
+  function advanceEpoch() {
+    const st = state.epoch;
+    const e = epochDef();
+    st.idx++;
+    st.stage = 0;
+    st.stageEnd = 0;
+    st.stageDur = 0;
+    st.bossSpawned = false;
+    const nx = DATA.epochs[st.idx];
+    addLog("📜 „" + e.name + "“ geht in die Geschichte ein (+2 % Erbe). " +
+      (nx ? "Nächste Epoche: „" + nx.name + "“." : "Die Ewigkeit selbst öffnet sich."), "good");
+    toastMsg("Epoche abgeschlossen: " + e.name + "!", "success");
+    checkAchievements();
+    bump();
+  }
+
+  /* ------------------------------------------------------------------
      Spiel-Schleife & Speichern
      ------------------------------------------------------------------ */
 
@@ -628,6 +821,20 @@ const Game = (function () {
         const exp = state.expeditions.splice(i, 1)[0];
         resolveExpedition(exp);
       }
+    }
+
+    // Epochen: Ressourcen-Produktion (mit Verblassen alter Epochen)
+    const st = state.epoch;
+    if (st) {
+      const gains = {};
+      for (let i = 0; i < DATA.epochs.length; i++) {
+        const own = st.biz["ep" + i] || 0;
+        if (!own) continue;
+        const rid = DATA.epochs[i].res.id;
+        gains[rid] = (gains[rid] || 0) + own * epochRateFor(i) * epochResMult(i) * dt;
+      }
+      for (const rid in gains) st.res[rid] = (st.res[rid] || 0) + gains[rid];
+      if (st.stageEnd > 0 && t >= st.stageEnd) completeStage();
     }
 
     // Auto-Speichern alle 10 Sekunden
@@ -667,6 +874,16 @@ const Game = (function () {
         const rGain = rps() * elapsedSec * 0.6;
         state.credits += cGain; state.research += rGain;
         state.stats.totalCredits += cGain; state.stats.totalResearch += rGain;
+        // Epochen-Ressourcen mitlaufen lassen (60 %, wie der Rest)
+        const st = state.epoch;
+        if (st) {
+          for (let i = 0; i < DATA.epochs.length; i++) {
+            const own = st.biz["ep" + i] || 0;
+            if (!own) continue;
+            const rid = DATA.epochs[i].res.id;
+            st.res[rid] = (st.res[rid] || 0) + own * epochRateFor(i) * epochResMult(i) * elapsedSec * 0.6;
+          }
+        }
         offlineInfo = { seconds: elapsedSec, credits: cGain, research: rGain };
       }
     }
@@ -744,6 +961,10 @@ const Game = (function () {
     expDuration: expDuration,
     startExpedition: startExpedition,
     abortExpedition: abortExpedition,
+    epochInfo: epochInfo,
+    epochResMult: epochResMult,
+    buyEpochBuilding: buyEpochBuilding,
+    startStage: startStage,
     attack: attack,
     flee: flee,
     manualClick: manualClick,

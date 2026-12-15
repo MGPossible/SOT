@@ -22,9 +22,14 @@ allein im Browser, ganz ohne Server, Konto oder Installation.
 - **🧪 Forschung** – 21 Technologien mit Effekten auf Ertrag, Flotte, Expeditionen und Beute.
 - **🧭 Erforschung** – 8 Sektoren (Sonne bis Proxima Centauri) per Expedition
   erschließen; bei 100 % erscheint der Sektor-Boss.
+- **📜 Epochen** – 32 Epochen der Menschheit als langes Kampagnen-Rückgrat
+  (von den ersten Menschenaffen bis zum Zeitalter der Universen): je eigene
+  Ressource, eigene Feinde und Errungenschaften. Spätere Epochen dauern länger
+  und haben mehr Stufen; alte Ressourcen verblassen, fortbestehende Ressourcen
+  wie Gold, Daten oder Deuterium bleiben wichtig und bringen Lagerboni.
 - **⚔️ Flotte** – 6 Schiffklassen vom Späher bis zum Dreadnought; rundenbasierte
   Raumkämpfe mit drei Taktiken und Verluste-System.
-- **📖 Kodex** – Story-Logbuch (13 Einträge), Achievements (15) und Bestenliste.
+- **📖 Kodex** – Story-Logbuch (13 Einträge), Achievements (18) und Bestenliste.
 - **💾 Speichern** – Auto-Speichern alle 10 s + beim Verlassen der Seite;
   Export/Import als Code; Offline-Fortschritt mit 60 % Effizienz (max. 12 h).
 - **📱 Responsive** – funktioniert auf Desktop und Mobilgeräten.

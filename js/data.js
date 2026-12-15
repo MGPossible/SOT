@@ -233,5 +233,70 @@ const DATA = {
     { id: "fleet200",    name: "Große Flotte",       icon: "🐉", desc: "Kommandiere 200 Schiffe.",                check: s => _sumShips(s) >= 200 },
     { id: "lore8",       name: "Wahrheitsforscher",  icon: "📖", desc: "Finde 8 Kodex-Einträge.",                 check: s => _codexCount(s) >= 8 },
     { id: "boss",        name: "Somebody Out There", icon: "✨", desc: "Besiege den finalen Boss.",               check: s => !!(s.sectors[7] && s.sectors[7].cleared) },
+    { id: "epoch5",      name: "Chronist",           icon: "📜", desc: "Schließe 5 Epochen ab.",                  check: s => s.epoch.idx >= 5 },
+    { id: "epoch15",     name: "Geschichtsmacher",   icon: "🏺", desc: "Schließe 15 Epochen ab.",                 check: s => s.epoch.idx >= 15 },
+    { id: "epoch32",     name: "Hüter der Ewigkeit", icon: "♾️", desc: "Spiele alle 32 Epochen durch.",           check: s => s.epoch.idx >= 32 },
   ],
+
+  /* ---------- Epochen der Menschheit · Kampagnen-Rückgrat -------------
+     32 Epochen der Chronik: je eigene Ressource, eigene Feinde und eigene
+     Errungenschaften. Spätere Epochen haben mehr Stufen und längere
+     Stufendauer. Ressourcen, die in epochContRes stehen (Gold, Daten,
+     Deuterium), bleiben dauerhaft relevant – alle anderen verblassen
+     nach ihrer Epoche (Produktion halbiert sich pro Epoche).          */
+  epochContRes: { gold: true, daten: true, deuterium: true },
+
+  epochs: (function () {
+    /* [Name, Zeitraum, Icon, resId, Res-Name, resIcon, Betrieb, Feinde, Errungenschaften] */
+    const RAW = [
+      ["Frühe Menschenaffen", "16–7 Mio. v. Chr.", "🌳", "fruechte", "Früchte", "🍇", "Jäger- und Sammlerlager", "Riesenraubkatzen, Krokodile, Dürreperioden", "Leben auf Bäumen, Großes Gehirn, Einfacher Werkzeuggebrauch"],
+      ["Vormenschen", "7–2,6 Mio. v. Chr.", "🚶", "wild", "Wildpflanzen", "🌿", "Sammel- und Jagdpfade", "Säbelzahnkatzen, Hyänen, Raubvögel", "Aufrechter Gang, Freie Hände, Gruppenleben"],
+      ["Ältere Altsteinzeit", "2,6 Mio.–300.000 v. Chr.", "🪨", "feuerstein", "Feuerstein", "⛏️", "Werkstatt der Faustkeile", "Säbelzahntiger, Höhlenlöwen, Eiszeiten", "Steinwerkzeuge, Faustkeil, Feuerbeherrschung, Verlassen Afrikas"],
+      ["Mittlere Altsteinzeit", "300.000–50.000 v. Chr.", "🏹", "fleisch", "Fell und Fleisch", "🍖", "Jagdgemeinschaft am Feuer", "Höhlenbären, Mammut, Kälteperioden", "Speere, Fellkleidung, Bestattungen, Sprache"],
+      ["Jüngere Altsteinzeit", "50.000–10.000 v. Chr.", "🎨", "jagdwild", "Jagdwild", "🦌", "Malercamp der Speerschleuderer", "Wollnashorn, Mammut, Höhlenlöwe", "Höhlenmalerei, Schmuck, Flöte, Speerschleuder, Bogen, Nähnadel"],
+      ["Mittelsteinzeit", "10.000–7.000 v. Chr.", "🛶", "fisch", "Fisch", "🐟", "Einbaamannschaft der Ufer", "Wildschweine, Wölfe, Klimaumschwung", "Mikrolithen, Einbaum, Hund als Haustier, Fischfang"],
+      ["Jungsteinzeit", "7.000–4.000 v. Chr.", "🌾", "getreide", "Getreide", "🌾", "Feldhofsiedlung am Fluss", "Missernten, Hunger, Seuchen, Raubüberfälle", "Ackerbau, Viehzucht, Sesshaftigkeit, Töpferei, Weben, erste Städte"],
+      ["Kupferzeit", "4.500–3.300 v. Chr.", "⚒️", "kupfer", "Kupfer", "🥉", "Kupferschmelze am Hügelland", "Dürre, Räuber", "Metallverarbeitung, Rad, Pflug, Wagen"],
+      ["Bronzezeit", "3.300–1.200 v. Chr.", "🏺", "bronze", "Bronze", "⚱️", "Gießhof der Reiche", "Hyksos, Seevölker, Hethiter", "Schrift, Bronze, Pyramiden, Bewässerung, erste Reiche, Segelschiff"],
+      ["Eisenzeit", "1.200–800 v. Chr.", "🗡️", "eisen", "Eisen", "⛓️", "Schmiede der Stadtstaaten", "Assyrer, Dunkles Zeitalter", "Eisenwaffen und -pflüge, Alphabet, Münzgeld, Handelsnetze"],
+      ["Klassische Antike", "800 v.–476 n. Chr.", "🏛️", "silber", "Silber", "🥈", "Silberbergbau der Poleis", "Xerxes, Hannibal, Nero, Attila, Hunnen", "Demokratie, Philosophie, Mathematik, Theater, Olympische Spiele, Aquädukte"],
+      ["Frühmittelalter", "476–1000", "🏰", "land", "Land", "🚜", "Hofgut des Lehnswesens", "Wikinger, Awaren, Plünderer, Justinianische Pest", "Klöster als Wissensspeicher, Steigbügel, Lehnswesen, Hufeisen"],
+      ["Hochmittelalter", "1000–1300", "⛪", "holz", "Holz", "🪵", "Bauhütte der Kathedralen", "Mongolen (Dschingis Khan), Raubritter", "Burgen, Gotische Kathedralen, Universitäten, Kreuzzüge, Dreifelderwirtschaft"],
+      ["Spätmittelalter", "1300–1500", "🖨️", "gold", "Gold", "🪙", "Handelskontor der Hanse", "Schwarzer Tod, Hundertjähriger Krieg, Vlad III. Drăculea", "Buchdruck, Mechanische Uhr, Kompass, Schießpulver, Banken"],
+      ["Renaissance und Entdeckungszeitalter", "1500–1700", "⛵", "gewuerze", "Gewürze", "🌶️", "Würze-Kontor der Fernhandler", "Inquisition, Piraten, Konquistadoren, Dreißigjähriger Krieg", "Entdeckung Amerikas, Weltumsegelung, Fernrohr, Heliozentrisches Weltbild"],
+      ["Aufklärung und Revolutionen", "1700–1815", "💡", "kohle", "Kohle", "⚫", "Steinkohlenzeche der Aufklärer", "Absolutistische Herrscher, Napoleon", "Menschenrechte, Dampfmaschine, Blitzableiter, Impfung, Enzyklopädie"],
+      ["Industrialisierung", "1760–1914", "🏭", "stahl", "Stahl", "⚙️", "Stahlwerk am Fluß", "Kinderarbeit, Cholera, Ausbeutung, Kolonialmächte", "Eisenbahn, Elektrizität, Telefon, Glühbirne, Auto, Fließband"],
+      ["Zeitalter der Weltkriege", "1914–1945", "✈️", "oel", "Erdöl", "🛢️", "Erdölraffinerie an der Front", "Kaiser Wilhelms II. Heer, Hitlers Sturmtruppen, Stalins Armeen, Spanische Grippe", "Flugzeug, Radio, Penicillin, Fernsehen, Radar, Raketentechnik"],
+      ["Kalter Krieg und Raumfahrt", "1945–1991", "🛰️", "uran", "Uran", "☢️", "Kernkraftwerk der Raumfahrt", "Wettrüsten, Diktatoren, Mauerbau", "Atomenergie, Mondlandung, Computer, Satelliten, Transistor, ARPANET"],
+      ["Informationszeitalter", "1991–heute", "💻", "daten", "Daten", "💾", "Chipfabrik und Rechenzentrum", "Klimawandel, Cyberkriminalität, Pandemien, Desinformation", "Internet, Smartphones, Gentechnik, Soziale Medien, KI, Mars-Rover"],
+      ["KI- und Automatisierungszeitalter", "2026–2060", "🤖", "rechen", "Rechenleistung", "⚡", "Rechenzentren der Alltags-KI", "Fake News, Arbeitslosigkeit, Hacker-Kollektive, Algorithmen außer Kontrolle", "Alltags-KI, Roboter in Fabrik und Pflege, Personalisierte Medizin, Quantencomputer"],
+      ["Fusions- und Klimawendezeitalter", "2060–2100", "☀️", "deuterium", "Deuterium", "💧", "Fusionsreaktor-Netz", "Klimakatastrophen, Energiemonopole, Wasserkriege", "Kernfusion, Globale Stromnetze, CO₂-Filter, Vertikale Farmen, Entsalzung"],
+      ["Orbitalzeitalter", "2100–2150", "🧲", "asteroid", "Seltene Metalle", "🪨", "Asteroiden-Bergbau der Stationen", "Weltraumschrott, Orbitalpiraten, Solarstürme", "Weltraumaufzug, Raumstationen, Weltraumtourismus, Asteroidenbergbau"],
+      ["Mondzeitalter", "2150–2220", "🌕", "helium", "Helium-3", "⚛️", "Mondbasis und He-3-Anlage", "Mondstaub, Strahlung, Gebietsstreit, Sabotage-Rebellen", "Kolonisierung des Mondes, Mondbasen, Helium-3-Abbau, Mondfabriken"],
+      ["Marszeitalter", "2220–2350", "🔴", "eis", "Wassereis", "🧊", "Kuppelstadt-Bau am Marsterrain", "Staubstürme, Marsrebellen, Versorgungsengpässe", "Erste Marsstädte, Terraforming, Kuppelstädte, Künstliche Atmosphäre"],
+      ["Zeitalter der Äußeren Welten", "2350–2500", "🪐", "deuterium", "Deuterium", "💧", "Eisbergbau auf Europa", "Unbekannte Mikroben, Kolonie-Warlords, Strahlungsgürtel", "Stationen auf Europa und Ganymed, Eisbergbau, Fusionsraumschiffe"],
+      ["Zeitalter der Generationenschiffe", "2500–2700", "🚀", "energie", "Energie", "🔋", "Kryokammer-Schiffswerft", "Meuternde Besatzungen, Systemausfälle, Mikrometeoriten", "Kryoschlaf, Biosphärenschiffe, Sonnensegel, Autarke Kreisläufe"],
+      ["Warp-Zeitalter", "2700–2900", "🌀", "dilithium", "Dilithium", "💎", "Warp-Kristall-Synthese", "Raumpiraten, Alien-Invasoren, Warp-Unfälle", "Warp-Antrieb, Erstkontakt, Interstellare Handelsrouten, Sprungtore"],
+      ["Föderation der Sterne", "2900–3300", "🌌", "exotisch", "Exotische Materie", "🌠", "Sternenflotte-Werft der Föderation", "Separatistische Kolonien, Eroberer-Imperien, Künstliche Superintelligenz", "Terraforming fremder Planeten, Universalübersetzer, Planetare Bündnisse"],
+      ["Dyson-Zeitalter", "3300–5000", "🌞", "sonne", "Sonnenenergie", "🔆", "Dyson-Segment-Bau", "Sabotage an der Sphäre, Digitale Geister, Machtgierige Energie-Hüter", "Dyson-Sphäre, Energie im Überfluss, Digitale Bewusstseinskopien"],
+      ["Zeitalter der Galaxis", "5000–20.000", "🕳️", "dunkel", "Dunkle Energie", "🌃", "Wurmloch-Relais der Galaxis", "Schwarze-Loch-Phänomene, Galaktische Kriege, Zeitpiraten", "Wurmlochnetze, Galaktische Bibliothek, Künstliche Welten"],
+      ["Zeitalter der Universen", "ab ca. 20.000", "♾️", "zeit", "Information", "⏳", "Schöpfungswerkstatt der Universen", "Entropie, Wächter der Zeit, Paradoxa", "Reisen zwischen Universen, Manipulation von Raum und Zeit, Schöpfung neuer Welten"],
+    ];
+    const list = RAW.map(function (r, i) {
+      return {
+        idx: i,
+        name: r[0], years: r[1], icon: r[2],
+        res: { id: r[3], name: r[4], icon: r[5] },
+        biz: r[6],
+        foes: r[7].split(", "),
+        ach: r[8].split(", "),
+      };
+    });
+    /* Spätere Epochen: mehr Stufen und längere Stufendauer */
+    list.forEach(function (e, i) {
+      e.stages = 4 + Math.floor(i / 2);      // 4 … 20 Stufen
+      e.stageSec = Math.round(20 + i * 10);  // 20 s … 330 s pro Stufe
+    });
+    return list;
+  })(),
 };
