@@ -1,85 +1,335 @@
 <!doctype html>
 <html lang="de">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SOT – Somebody Out There · Space Idle</title>
-  <meta name="description" content="Space-Idle-Game: Entdecke Sektoren, outgrade deine Basis und besiege Raumkämpfe – dein Fortschritt wird im Browser gespeichert.">
-  <meta name="theme-color" content="#0a0e1a">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🚀</text></svg>">
-  <link rel="stylesheet" href="css/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evolvendus Humanitas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap">
+<style>
+:root{--h:95;--bg:hsl(var(--h) 22% 8%);--pn:hsl(var(--h) 18% 14%);--ln:hsl(var(--h) 22% 30%);--ac:hsl(var(--h) 62% 62%);--tx:#efeddf;--mu:#a3a396;--bad:#ff6b57}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg) linear-gradient(45deg,#0000 25%,#ffffff07 25% 50%,#0000 50% 75%,#ffffff07 75%) 0 0/8px 8px;color:var(--tx);font:22px/1.15 VT323,"Courier New",monospace}
+h1,h2{font-family:"Press Start 2P","Courier New",monospace;font-weight:400;margin:0}
+h1{font-size:clamp(14px,3.2vw,22px);color:var(--ac);text-shadow:3px 3px 0 #000;line-height:1.4}
+h2{font-size:11px;line-height:1.7;margin-bottom:8px;color:var(--ac)}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;padding:20px 24px 0;max-width:1100px;margin:auto}
+#era{color:var(--tx);font-size:26px}
+#sc{display:block;width:calc(100% - 48px);max-width:1052px;margin:16px auto 14px;image-rendering:pixelated;box-shadow:0 -4px #000,0 4px #000,-4px 0 #000,4px 0 #000}
+#tl{display:grid;grid-template-columns:repeat(32,1fr);gap:3px;max-width:1052px;margin:0 auto;padding:0 2px}
+#tl i{height:12px;background:var(--ln)}#tl i.d{background:var(--ac)}#tl i.c{background:var(--tx);animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){#tl i.c{animation:none}}
+#warn{max-width:1100px;margin:12px auto 0;padding:0 24px;color:var(--bad);font-size:24px}
+.g{display:grid;grid-template-columns:300px 1fr;gap:24px;padding:16px 24px 30px;max-width:1100px;margin:auto}
+@media(max-width:760px){.g{grid-template-columns:1fr}}
+.pn{background:var(--pn);padding:12px 14px;margin:0 4px 18px;box-shadow:0 -4px 0 var(--ln),0 4px 0 var(--ln),-4px 0 0 var(--ln),4px 0 0 var(--ln),0 10px 0 #0008,inset 0 4px 0 #ffffff0d}
+small{font-size:19px;color:var(--mu)}
+.ic{image-rendering:pixelated;flex:none;vertical-align:middle}
+.rr{display:grid;grid-template-columns:28px 1fr auto 78px;gap:8px;align-items:center;margin-bottom:4px}
+.rr b{font-weight:400;font-size:24px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-top:4px dotted var(--ln)}
+.row:first-of-type{border-top:0}.row>div:first-of-type{flex:1;min-width:160px}
+button{font:inherit;color:#0d0f0a;background:var(--ac);border:0;padding:4px 12px;margin:6px 5px 6px 3px;cursor:pointer;box-shadow:0 -3px #000,0 3px #000,-3px 0 #000,3px 0 #000,inset -3px -3px #0004,inset 3px 3px #fff5}
+button:hover:not(:disabled){background:var(--tx)}
+button:active:not(:disabled){transform:translateY(3px)}
+button:disabled{background:#33362f;color:#767668;cursor:not-allowed;box-shadow:0 -3px #000,0 3px #000,-3px 0 #000,3px 0 #000}
+button.on{background:var(--tx)}
+button:focus-visible{outline:3px dashed var(--tx);outline-offset:5px}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:calc(100% - 8px);padding:12px;font-size:26px;margin:14px 4px 6px}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 14px 4px}
+.bar{height:12px;background:#0009;box-shadow:0 0 0 3px #000;margin:6px 3px 14px}
+.bar i{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--c,var(--ac)) 0 6px,transparent 6px 8px)}
+.bad{color:var(--bad)}
+</style>
 </head>
 <body>
-  <canvas id="starfield" aria-hidden="true"></canvas>
+<header><h1>Evolvendus Humanitas</h1><div id="era"></div><div id="spd"></div></header>
+<canvas id="sc" width="160" height="36"></canvas><div id="tl"></div>
+<div id="warn"></div>
+<div class="g"><aside id="side"></aside><main><nav id="tabs"></nav><div id="view"></div></main></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),rnd=a=>a[Math.random()*a.length|0];
+// Zeitalter: Name | Hauptressource | Schlüsseltechnologie | Endboss
+const E=`Frühe Menschenaffen|Nahrung|Feuer beherrschen|Säbelzahntiger-Alpha
+Vormenschen|Wildpflanzen|Aufrechter Gang|Säbelzahnkatze
+Ältere Altsteinzeit|Feuerstein|Faustkeil|Höhlenlöwe
+Mittlere Altsteinzeit|Fleisch|Speere|Höhlenbär
+Jüngere Altsteinzeit|Jagdwild|Pfeil und Bogen|Wollnashorn
+Mittelsteinzeit|Fisch|Einbaum|Wolfsrudel
+Jungsteinzeit|Getreide|Ackerbau|Räuberhauptmann
+Kupferzeit|Kupfer|Metallverarbeitung|Räuberkönig
+Bronzezeit|Bronze|Schrift|Hethiter-Heerführer
+Eisenzeit|Eisen|Eisenwaffen|Assyrer-König
+Klassische Antike|Silber|Demokratie|Hannibal
+Frühmittelalter|Ackerboden|Lehnswesen|Wikinger-Jarl
+Hochmittelalter|Holz und Stein|Gotische Kathedralen|Dschingis Khan
+Spätmittelalter|Gold|Buchdruck|Vlad III. Drăculea
+Renaissance|Gewürze|Weltumsegelung|Piratenkönig
+Aufklärung|Kohle|Dampfmaschine|Napoleon
+Industrialisierung|Stahl|Elektrizität|Kolonialmacht
+Zeitalter der Weltkriege|Erdöl|Radar|Diktator
+Kalter Krieg|Uran|Mondlandung|Wettrüsten-Despot
+Informationszeitalter|Daten|Internet|Cyber-Syndikat
+KI-Zeitalter|Rechenleistung|Quantencomputer|Außer Kontrolle geratene KI
+Fusionszeitalter|Deuterium|Kernfusion|Energiemonopolist
+Orbitalzeitalter|Asteroidenmetalle|Weltraumaufzug|Orbitalpiraten-Anführer
+Mondzeitalter|Helium-3|Mondbasis|Sabotage-Rebellen
+Marszeitalter|Wassereis|Terraforming|Marsrebellen
+Äußere Welten|Eis|Fusionsraumschiff|Kolonie-Warlord
+Generationenschiffe|Energie|Kryoschlaf|Meuternde Besatzung
+Warp-Zeitalter|Dilithium|Warp-Antrieb|Alien-Invasoren
+Föderation der Sterne|Exotische Materie|Universalübersetzer|Künstliche Superintelligenz
+Dyson-Zeitalter|Sonnenenergie|Dyson-Sphäre|Energie-Hüter
+Zeitalter der Galaxis|Dunkle Energie|Wurmlochnetz|Zeitpirat
+Zeitalter der Universen|Information|Schöpfung neuer Welten|Entropie`.split('\n').map(l=>l.split('|'));
+const RN1=['Nahrung','Holz','Stein','Feuerstein'];
+const NB1=['Sammler:in','Holzfäller:in','Steinbruch','Jäger:in','Palisade','Lagergrube'],NBG=['Arbeiter:in','Handwerker:in','Förderanlage','Krieger:in','Befestigung','Lager'];
+// Gebäude: [Kosten[[Ressource,K0]], r-Aufschlag, Produktion[Ressource,B]]
+const BD=[[[[0,10]],0,[0,.5]],[[[0,50]],0,[1,.4]],[[[0,80],[1,20]],0,[2,.3]],[[[0,200]],0,[0,2]],[[[1,100],[2,50]],.05],[[[1,60]],.05]];
+const TB=['Wirtschaft','Militär','Wissen'];
+const TN1=['Steinwerkzeuge','Vorratsgruben','Sesshaftigkeit','Speere','Fallen','Steinäxte','Höhlenmalerei','Feuerstein-Suche','Feuer beherrschen'];
+const TNG=['Werkzeuge','Vorratslager','Aufschwung','Waffen','Taktik','Elite-Training','Archiv','Rohstoffsuche','Durchbruch'];
+const TC=[[[0,100]],[[1,150]],[[0,500],[1,200]],[[1,80],[2,40]],[[1,120]],[[2,300]],[[0,100]],[[2,100]],[[1,300],[3,50]]];
+const TT=[20,40,90,30,45,90,30,60,120];
+const TD=['+25 % Hauptressource','Lager +50 %, Aufstiegsabgabe −5 %','+50 % Produktion','Kampfeinheiten +50 % Angriff','Wellen −20 % Stärke','+50 % Angriff','Moral-Ziel +10 %, schützt vor Wissensverlust','Schaltet Feuerstein frei','+25 % Hauptressource'];
+const RS=[1.15,1.16,1.17,1.18,1.2,1.22,1.25],P0=[.4,.4,.35,.35,.3,.3,.25],PV=[.03,.04,.06,.06,.08,.08,.1],PL=[.3,.3,.3,.25,.25,.25,.2],NP=[1,2,2,3,3,4,5],OFF=[8,8,10,12,16,24,24],ER=[.25,.25,.25,.25,.3,.3,.35],G=1.08;
+let S,kS,pS,gS,tS,tab='b',bm='1',spd=1,last=performance.now();
+const at=a=>a[Math.min(S.s,a.length)-1],setSc=()=>{kS=20**(S.s-1);pS=6.5**(S.s-1);gS=8**(S.s-1);tS=3**(S.s-1)};
+const WT=()=>S.s<8?[180,240,300,360,480,600,720][S.s-1]:720*1.2**(S.s-7),WB=()=>S.s<8?[5,8,12,16,20,25,30][S.s-1]:30+5*(S.s-7);
+const RN=()=>S.s==1?RN1:[E[S.s-1][1],'Material','Rohstoffe','Spezialstoff'];
+const t=i=>S.done[i]&&!S.lost[i],KEY=()=>[2,5,8][S.key],tn=i=>i==KEY()?'Schlüssel: '+E[S.s-1][2]:(S.s==1?TN1:TNG)[i];
+const fmt=n=>{if(!isFinite(n))return'∞';if(n<1e3)return n<10?(+n.toFixed(2))+'':Math.floor(n)+'';const i=Math.floor(Math.log10(n)/3);return i>=12?n.toExponential(2):(n/1e3**i).toFixed(2)+['','K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'][i]};
+const fmtT=s=>{s=Math.max(0,s);return s<60?Math.ceil(s)+' s':s<3600?Math.floor(s/60)+' min '+Math.floor(s%60)+' s':(s/3600).toFixed(1)+' h'};
+const bar=(v,c)=>`<div class=bar><i style="width:${Math.max(0,Math.min(1,v))*100}%;${c?'--c:'+c:''}"></i></div>`;
+const log=m=>{S.log.unshift(m);S.log.length=Math.min(S.log.length,8)};
+const tb=()=>S.n.reduce((a,b)=>a+b,0);
+const AC=[()=>S.clicks>=100,()=>S.clicks>=1000,()=>tb()>=10,()=>tb()>=50,()=>tb()>=100,()=>S.techN>=5,()=>S.techN>=20,()=>S.bw>=1,()=>S.bw>=5,()=>S.s>=2,()=>S.s>=5,()=>S.s>=10,()=>S.wonT>=10,()=>S.wonT>=50],achN=()=>AC.filter(f=>f()).length;
+const erb=()=>S.erbe.reduce((a,e)=>a*(1+e),1)*(1+.01*S.eP),wsum=()=>Object.values(S.wis).reduce((a,b)=>a+b,0);
 
-  <!-- Deko-Animationen links/rechts (nur auf breiten Viewports sichtbar) -->
-  <div id="side-l" class="side-rail" aria-hidden="true">
-    <div class="sd-planet"></div>
-    <div class="sd-ring sd-ring-a"><i></i></div>
-    <div class="sd-ring sd-ring-b"><i></i></div>
-    <div class="sd-star s1"></div>
-    <div class="sd-star s2"></div>
-    <div class="sd-star s3"></div>
-    <div class="sd-comet"></div>
-  </div>
-  <div id="side-r" class="side-rail" aria-hidden="true">
-    <div class="sd-radar"><div class="sd-beam"></div></div>
-    <div class="sd-probe"><i class="sd-body"></i><i class="sd-wing w1"></i><i class="sd-wing w2"></i><i class="sd-beacon"></i></div>
-    <div class="sd-star s4"></div>
-    <div class="sd-star s5"></div>
-    <div class="sd-star s6"></div>
-    <div class="sd-shoot"></div>
-  </div>
-
-  <header class="topbar">
-    <div class="brand">🚀 <span class="brand-name">SOT</span> <span class="brand-sub">Somebody Out There</span></div>
-    <div class="resources">
-      <div class="res" title="Credits – Währung für Gebäude und Schiffe">
-        <span class="res-icon">₡</span>
-        <span class="res-value"><b id="v-credits">0</b> <small id="v-cps">+0/s</small></span>
-      </div>
-      <div class="res" title="Forschungspunkte – für Technologies">
-        <span class="res-icon res-research">◆</span>
-        <span class="res-value"><b id="v-research">0</b> <small id="v-rps">+0/s</small></span>
-      </div>
-    </div>
-    <div class="topbar-actions">
-      <span id="save-indicator" class="save-indicator" title="Der Spielstand wird automatisch im Browser gespeichert">💾</span>
-      <button class="icon-btn" data-action="open-settings" title="Einstellungen">⚙️</button>
-    </div>
-  </header>
-
-  <nav id="tabs" aria-label="Hauptnavigation">
-    <button data-action="tab" data-tab="overview" class="active">🏠 Übersicht</button>
-    <button data-action="tab" data-tab="base">🏭 Basis</button>
-    <button data-action="tab" data-tab="research">🧪 Forschung</button>
-    <button data-action="tab" data-tab="explore">🧭 Erforschung</button>
-    <button data-action="tab" data-tab="epoch">📜 Epochen</button>
-    <button data-action="tab" data-tab="fleet">⚔️ Flotte</button>
-    <button data-action="tab" data-tab="codex">📖 Kodex</button>
-  </nav>
-
-  <main id="tab-content"><!-- wird von js/ui.js gerendert --></main>
-
-  <footer class="footbar">
-    <span id="footer-status">Auto-Speichern aktiv</span>
-    <span class="foot-links">
-      <button class="link-btn" data-action="save-now">💾 Jetzt speichern</button>
-      <button class="link-btn" data-action="open-settings">⚙️ Einstellungen</button>
-    </span>
-  </footer>
-
-  <div id="toasts" aria-live="polite"></div>
-  <div id="modal-root"></div>
-
-  <noscript>
-    <div class="noscript-box">Für SOT – Somebody Out There bitte JavaScript aktivieren.</div>
-  </noscript>
-
-  <script src="js/data.js"></script>
-  <script src="js/save.js"></script>
-  <script src="js/combat.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/ui.js"></script>
+function fresh(s){
+ const k=S?{erbe:S.erbe,eP:S.eP,wis:S.wis,clicks:S.clicks,bw:S.bw,wonT:S.wonT,techN:S.techN,T:S.T}:{erbe:[],eP:0,wis:{},clicks:0,bw:0,wonT:0,techN:0,T:0};
+ S=Object.assign({s,res:[0,0,0,0],tot:[0,0,0,0],n:[0,0,0,0,0,0],brk:[0,0,0,0,0,0],bt:[0,0,0,0,0,0],done:{},lost:{},F:{},E:0,rs:null,exp:{},rev:0,key:s==1?2:Math.random()*3|0,wave:0,wins:0,B:0,bd:0,bl:0,V:0,m:.7,f:null,sk:0,scd:0,pe:null,log:[]},k);
+ setSc();S.nW=S.T+WT();S.evT=S.T+300;log('Neues Zeitalter: '+E[s-1][0]);
+}
+// ---------- Formeln ----------
+const BR=i=>at(RS)+BD[i][1];
+const cB=(i,k,m)=>{const r=BR(i);return BD[i][0].map(([x,a])=>[x,a*kS*r**k*(r**m-1)/(r-1)])};
+const maxM=(i,k)=>{const r=BR(i);return Math.min(...BD[i][0].map(([x,a])=>Math.floor(Math.log(1+S.res[x]*(r-1)/(a*kS*r**k))/Math.log(r))))};
+const ms=n=>2**[25,50,100,200,400,800].filter(x=>n>=x).length;
+const mu=i=>(i==0&&t(0)?1.25:1)*(t(2)?1.5:1)*(t(8)&&S.key!=2?1.25:1)*erb()*(1+.05*wsum())*(.6+.4*S.m)*(1+.01*achN());
+function prod(){const P=[0,0,0,0];BD.forEach((d,i)=>{const n=S.n[i]-S.brk[i];if(d[2]&&n>0)P[d[2][0]]+=d[2][1]*n*ms(S.n[i])*pS});if(t(7))P[3]+=.1*(S.n[2]-S.brk[2])*pS;return P.map((p,i)=>p*mu(i))}
+const cv=()=>pS*(1+.5*[0,1,2].filter(t).length)*mu(0)+.1*prod()[0];
+const pl=()=>{const nj=S.n[3]-S.brk[3];return{A:gS*(2+3*nj)*(t(3)?1.5:1)*(t(5)?1.5:1),H:gS*(30+30*nj),D:10+10*(S.n[4]-S.brk[4])}};
+const prot=()=>.75*(L=>L/(L+500*kS))((200+100*S.n[5])*(t(1)?1.5:1)*kS);
+const nBib=()=>(t(6)?1:0)+(t(7)?1:0);
+// ---------- Forschung ----------
+const tcost=i=>TC[i].map(([r,a])=>[r,Math.ceil(a*kS*(1-Math.min(.3,.01*S.E)))]);
+const tdur=i=>(i==KEY()?120:TT[i])*tS,pOk=i=>Math.min(at(P0)+.15*(S.F[i]||0),1);
+const pay=c=>{if(!c.every(([x,a])=>S.res[x]>=a-1e-9))return 0;c.forEach(([x,a])=>S.res[x]-=a);return 1};
+function finish(){const r=S.rs;S.rs=null;
+ if(r.k=='x'){if(r.b==S.key){S.rev=1;log('Entdeckt: '+TB[r.b]+' enthält die Schlüsseltechnologie!')}else{S.exp[r.b]=1;S.res[0]+=.6*r.c;log('Falscher Ast. 60 % der Erkundungskosten erstattet.')}}
+ else if(r.k=='w'){S.lost[r.i]=0;log('Wiederaufgebaut: '+tn(r.i))}
+ else if(Math.random()<pOk(r.i)){S.done[r.i]=1;S.techN++;S.F[r.i]=0;log('Erforscht: '+tn(r.i))}
+ else{S.F[r.i]=(S.F[r.i]||0)+1;r.p.forEach(([x,a])=>S.res[x]+=a*.5);const e=Math.ceil(.1*r.p.reduce((q,[,a])=>q+a,0)/(10*kS));S.E+=e;log(`Fehlschlag: ${tn(r.i)}. 50 % der Kosten zurück, +${e} Erkenntnis.`)}}
+// ---------- Kampf ----------
+function wave(){const w=++S.wave,el=Math.random()<.05+.01*S.s,Sw=10*gS*G**w*(el?2.5:1)*(t(4)?.8:1),p=pl();
+ if(Sw/(p.A*100/110)<p.H/(.2*Sw*100/(100+p.D))){const L=20*kS*(1+.1*w)*(el?3:1);S.res[0]+=L;S.res[1]+=L/2;S.res[2]+=L/2;S.wins++;S.wonT++;S.m=Math.min(1,S.m+.5);S.B=Math.min(100,S.B+15/WB());log(`${el?'Elite-':''}Welle ${w} abgewehrt: +${fmt(L)} Beute`)}
+ else{const l=at(PL)*(1-prot());S.res=S.res.map(r=>r-r*Math.min(.5,l));S.m=Math.max(0,S.m-.15);const c=[0,1,2,3,4].filter(i=>S.n[i]-S.brk[i]>0);
+  if(c.length){const i=rnd(c);S.brk[i]=Math.min(S.n[i],S.brk[i]+Math.max(1,Math.floor(.1*S.n[i])));S.bt[i]=S.T+120}
+  log(`Welle ${w} verloren: ${Math.round(l*100)} % geplündert, Gebäude ausgefallen.`)}}
+function boss(v){const p=pl();S.f={hp:400*gS*G**WB()*(1+Math.min(.5,.1*S.bl)),ph:1,h:p.H,st:0,v};S.f.mx=S.f.hp;log('Endboss: '+E[S.s-1][3]+'!')}
+function fight(dt){const f=S.f,p=pl(),A=p.A*(1+Math.min(.4,.02*S.V))*(S.sk>S.T?1.5:1)*(f.st>0?0:1);
+ f.hp-=A*100/(100+20*(1+.15*(f.ph-1)))*dt;f.h-=25*gS*(1+.25*(f.ph-1))*100/(100+p.D)*dt;f.st-=dt;
+ const np=at(NP),nph=Math.min(np,Math.floor((1-f.hp/f.mx)*np)+1);
+ if(nph>f.ph){f.ph=nph;if(nph%2==0){f.hp=Math.min(f.mx,f.hp+.05*f.mx);log('Phase '+nph+': Der Boss heilt sich.')}else{f.st=3;log('Phase '+nph+': Betäubung!')}}
+ if(f.hp<=0){S.bd=1;S.bw++;const L=100*kS*(f.v?1.1:1);S.res[0]+=L;S.res[1]+=L/2;S.res[2]+=L/2;S.f=null;S.nW=Math.max(S.nW,S.T+30);log('Boss besiegt! +'+fmt(L)+' Beute')}
+ else if(f.h<=0){const fr=1-f.hp/f.mx;S.V+=5*(1+fr);S.bl++;S.B=60;S.f=null;S.nW=Math.max(S.nW,S.T+30);S.m=Math.max(0,S.m-.15);log(`Niederlage (${Math.round(fr*100)} % Schaden). Der Boss wird stärker, du sammelst Kriegserfahrung.`)}}
+// ---------- Ereignisse ----------
+const EW={f:'Trockenheit steigt: Brand im Lager droht',s:'Verrat droht: Sabotage der Forschung',w:'Wissen droht verloren zu gehen'};
+function ev(){if(S.pe){if(S.T>=S.pe.at){const k=S.pe.k;S.pe=null;
+  if(k=='f'){const l=.4*(1-prot());S.res[1]*=1-l;log(`Brand! ${Math.round(l*100)} % Holz verloren.`)}
+  else if(k=='s'){if(S.rs){S.rs.end+=.25*(S.rs.dur);log('Sabotage: Forschung dauert 25 % länger.')}}
+  else{const c=[0,1,2,3,4,5,6,7,8].filter(i=>S.done[i]&&!S.lost[i]&&i!=KEY());if(c.length){const i=rnd(c);S.lost[i]=1;log('Wissen verloren: '+tn(i)+' (Wiederaufbau möglich)')}}}}
+ else if(S.T>=S.evT){const k=Math.random()<at(PV)*(1-.2*nBib())?'w':Math.random()<.6?'f':'s';S.pe={k,at:S.T+(k=='f'?30:20)};S.evT=S.T+300-450*Math.log(1-Math.random())}}
+// ---------- Schleife ----------
+function tick(dt){
+ S.T+=dt;prod().forEach((p,i)=>{S.res[i]+=p*dt;S.tot[i]+=p*dt});
+ S.m=Math.min(1,Math.max(0,S.m+.02*((t(6)?.8:.7)-S.m)*dt));
+ S.brk.forEach((b,i)=>{if(b&&S.T>=S.bt[i])S.brk[i]=0});
+ if(S.rs&&S.T>=S.rs.end)finish();
+ if(S.f)fight(dt);else{
+  if(S.T>=S.nW){wave();S.nW=S.T+WT()}
+  if(!S.bd){S.B=Math.min(100,S.B+Math.max(.3,1-.002*S.n[4])*.85*100/(WB()*WT())*dt);if(S.B>=100)boss(0)}}
+ ev()}
+function offline(off){const eff=Math.min(off,at(OFF)*3600),eta=Math.min(.8,.5+.1*[0,1,2].filter(t).length),P=prod();
+ P.forEach((p,i)=>{S.res[i]+=p*eff*eta;S.tot[i]+=p*eff*eta});const nw=Math.floor(eff/WT());if(nw){S.res[0]+=nw*10*kS;S.res[1]+=nw*5*kS}
+ S.T+=off;S.nW=S.T+WT();S.evT=S.T+300;S.pe=null;S.B=Math.min(S.B,99);
+ log(`Offline ${fmtT(off)}: +${fmt(P[0]*eff*eta)} ${RN()[0]} (${Math.round(eta*100)} %, max. ${at(OFF)} h), ${nw} Wellen als Bericht, keine Verluste.`)}
+const save=()=>{try{localStorage.setItem('eh_save_1',JSON.stringify(S))}catch(e){}};
+// ---------- Aktionen ----------
+const canAsc=()=>S.done[KEY()]&&S.bd&&S.res[0]>=100*kS;
+function act(a,i,v){
+ if(a=='click'){const c=cv();S.res[0]+=c;S.tot[0]+=c;S.clicks++}
+ else if(a=='buy'){const n=S.n[i],m=bm=='max'?maxM(i,n):+bm;if(m>=1&&pay(cB(i,n,m)))S.n[i]+=m}
+ else if(a=='rep'){if(pay(cB(i,Math.max(0,S.n[i]-1),1).map(([x,c])=>[x,c*.25*S.brk[i]])))S.brk[i]=0}
+ else if(a=='tech'&&!S.rs){const c=tcost(i);if(pay(c))S.rs={k:'t',i,p:c,end:S.T+tdur(i),dur:tdur(i)}}
+ else if(a=='reb'&&!S.rs){const c=tcost(i).map(([x,q])=>[x,q*.4]);if(pay(c))S.rs={k:'w',i,end:S.T+.5*tdur(i),dur:.5*tdur(i)}}
+ else if(a=='exp'&&!S.rs){const c=100*kS;if(pay([[0,c]]))S.rs={k:'x',b:i,c,end:S.T+36*tS,dur:36*tS}}
+ else if(a=='boss'&&!S.f&&S.B>=50&&!S.bd)boss(1);
+ else if(a=='skill'&&S.T>=S.scd){S.sk=S.T+10;S.scd=S.T+60}
+ else if(a=='asc'&&canAsc()){const ab=Math.max(.5,.8-.05*(t(1)?1:0)),r=S.res.map(x=>x*(1-ab));S.eP+=Math.floor(Math.sqrt(S.res[0]/(1000*kS)));S.erbe.push(at(ER));
+  if(S.s>=32){S.win=1}else{fresh(S.s+1);S.res=r}}
+ else if(a=='wis'){const W=Math.floor(Math.sqrt(S.tot[0]/(1000*kS)));if(W>(S.wis[S.s]||0)){S.wis[S.s]=W;fresh(S.s)}}
+ else if(a=='tab')tab=v;else if(a=='bm')bm=v;else if(a=='spd')spd=+v;
+ else if(a=='save')save();
+ else if(a=='reset'&&confirm('Spielstand wirklich löschen?')){try{localStorage.removeItem('eh_save_1')}catch(e){}S=null;fresh(1)}
+ render()}
+const PAL={k:'#14110f',r:'#d94a3d',g:'#5fae4f',b:'#7a4f26',B:'#c08a4a',y:'#e8c547',w:'#f1efe4',s:'#7d838a',S:'#c3c8cc',o:'#e07b2a',c:'#5bc0de',p:'#e9b98f',d:'#3b2a4a',e:'#ff5a3c'};
+const SP={apple:`....gg..
+...gk...
+..rrrr..
+.rwrrrr.
+.rrrrrr.
+.rrrrrr.
+..rrrr..
+...rr...`,log:`........
+.kkkkkk.
+kBBBBBBk
+kBkkkkBk
+kBkbbkBk
+kBkkkkBk
+kBBBBBBk
+.kkkkkk.`,stone:`........
+...kkk..
+..kSSSk.
+.kSSsSSk
+.kSsssSk
+.kssssSk
+..kkkkk.
+........`,flint:`...kk...
+..kcck..
+.kcwcck.
+.kcccck.
+.kcccck.
+..kcck..
+...kk...
+........`,gatherer:`...pp...
+..pppp..
+...pp...
+..gggg..
+.pggggpr
+..gggg..
+..b..b..
+..b..b..`,lumberjack:`...pp...
+..pppp.s
+...pp.sS
+..rrrrb.
+.prrrrb.
+..rrrr..
+..b..b..
+..b..b..`,quarry:`...pp...
+..ppppSS
+...ppSs.
+..yyyyb.
+.pyyyyb.
+..yyyy..
+..b..b..
+..b..b..`,hunter:`s..pp...
+S.pppp..
+b..pp...
+b.oooo..
+bpoooop.
+b.oooo..
+b.b..b..
+b.b..b..`,palisade:`.k..k..k
+kBkkBkkB
+kBkkBkkB
+kBkkBkkB
+kbkkbkkb
+kbkkbkkb
+kbkkbkkb
+kbkkbkkb`,pit:`........
+........
+..bbbb..
+.bkkkkb.
+bkkkkkkb
+bkyBkkkb
+bkkkkkkb
+.bbbbbb.`,boss:`.k........k.
+.kk......kk.
+.kdkkkkkkdk.
+..kddddddk..
+.kdeeddeedk.
+.kddddddddk.
+.kdwdwwdwdk.
+..kddddddk..
+..kdkddkdk..
+..kk.kk.kk..`};
+const spr=(c,n,x,y)=>SP[n].split('\n').forEach((r,j)=>[...r].forEach((ch,i)=>{if(ch!='.'){c.fillStyle=PAL[ch];c.fillRect(x+i,y+j,1,1)}}));
+const IC={},RI=['apple','log','stone','flint'],BI=['gatherer','lumberjack','quarry','hunter','palisade','pit'];
+const ic=(n,z)=>{if(!IC[n]){const r=SP[n].split('\n'),c=document.createElement('canvas');c.width=r[0].length;c.height=r.length;spr(c.getContext('2d'),n,0,0);IC[n]=[c.toDataURL(),c.width,c.height]}const[u,w,h]=IC[n];return`<img class=ic src="${u}" width=${w*z} height=${h*z} alt="">`};
+function scene(){const c=$('sc').getContext('2d'),h=(95+(S.s-1)*6.2)%360,W=160,F=(x,y,w,q,col)=>{c.fillStyle=col;c.fillRect(x,y,w,q)};
+ for(let y=0;y<26;y+=3)F(0,y,W,3,`hsl(${(h+25)%360} 50% ${10+y*.9}%)`);
+ if(S.s>=21)for(let i=0;i<28;i++)F((i*53)%W,(i*29)%15,1,1,'#fff8');
+ for(let a=-5;a<=5;a++)for(let b=-5;b<=5;b++)if(a*a+b*b<=26)F(128+a,9+b,1,1,S.s<24?'#f4d35e':'#cfd6dd');
+ for(let x=0;x<W;x++){const y=17-Math.round(5*Math.sin(x/11+S.s)+3*Math.sin(x/5));F(x,y,1,26-y,`hsl(${h} 25% 20%)`);const z=22-Math.round(3*Math.sin(x/8+1));F(x,z,1,26-z,`hsl(${h} 30% 26%)`)}
+ F(0,26,W,10,`hsl(${h} 38% 30%)`);F(0,26,W,2,`hsl(${h} 50% 42%)`);
+ for(let x=0;x<W;x++)for(let y=29;y<36;y++)if((x*7+y*3)%11==0)F(x,y,1,1,`hsl(${h} 38% 22%)`);
+ const nh=Math.min(10,Math.floor(tb()/4)+1);
+ for(let i=0;i<nh;i++){const x=8+i*13;F(x,22,7,5,'#7a4f26');for(let k=0;k<4;k++)F(x-1+k,18+k,9-2*k,1,'#c0552f');F(x+3,24,2,3,'#14110f')}
+ for(let i=0;i<Math.min(8,S.n[0]);i++){const x=(i*37+12)%150,y=31+(((S.T*3+i)|0)%2);F(x,y-3,1,1,'#e9b98f');F(x,y-2,1,2,'#d94a3d')}
+ if(S.f||S.B>=70)spr(c,'boss',140,S.f?14:15)}
+// ---------- Anzeige ----------
+const un=i=>[1,S.tot[0]>=100,S.tot[0]>=200,t(3),S.wave>=1,1][i]||S.n[i]>0;
+function rSide(){const P=prod(),R=RN();
+ $('side').innerHTML=`<div class=pn>${R.map((n,i)=>i==3&&!S.tot[3]?'':`<div class=rr>${ic(RI[i],3)}<span>${n}</span><b>${fmt(S.res[i])}</b><small>${P[i]?'+'+fmt(P[i])+'/s':''}</small></div>`).join('')}<button class=big data-a=click>${ic(RI[0],4)}Sammeln +${fmt(cv())}</button></div>
+<div class=pn><small>Moral: Produktion ×${(.6+.4*S.m).toFixed(2)}</small>${bar(S.m)}<small>Bedrohung ${Math.floor(S.B)} %</small>${bar(S.B/100,'var(--bad)')}<small>${S.f?'Kampf gegen den Boss':'Nächste Welle in '+fmtT(S.nW-S.T)}</small>${bar(S.f?1:1-(S.nW-S.T)/WT(),'var(--mu)')}</div>
+<div class=pn>${S.log.slice(0,6).map(x=>`<div><small>${x}</small></div>`).join('')}</div>`}
+function rBuild(){const R=RN(),nm=S.s==1?NB1:NBG;
+ let h=`<div class=pn>Kaufmenge: ${['1','10','max'].map(v=>`<button data-a=bm data-v=${v} class="${bm==v?'on':''}">${v=='max'?'Max':'×'+v}</button>`).join(' ')}</div><div class=pn>`;
+ BD.forEach((d,i)=>{if(!un(i))return;const n=S.n[i],m=bm=='max'?Math.max(1,maxM(i,n)):+bm,c=cB(i,n,m),ok=c.every(([x,a])=>S.res[x]>=a-1e-9),
+  info=d[2]?`+${fmt(d[2][1]*pS*ms(n)*mu(d[2][0]))}/s ${R[d[2][0]]} je Stück`:i==4?'+10 Verteidigung je Stück':`+${fmt(100*kS)} Lager (Schutz vor Plünderung)`,
+  rc=cB(i,Math.max(0,n-1),1).map(([x,q])=>[x,q*.25*S.brk[i]]);
+  h+=`<div class=row>${ic(BI[i],5)}<div><b>${nm[i]}</b> ×${n}${S.brk[i]?` <span class=bad>(${S.brk[i]} ausgefallen)</span>`:''}<br><small>${info}</small></div><div><button data-a=buy data-i=${i} ${ok?'':'disabled'}>+${m}: ${c.map(([x,a])=>fmt(a)+' '+R[x]).join(', ')}</button>${S.brk[i]?` <button data-a=rep data-i=${i} ${rc.every(([x,a])=>S.res[x]>=a)?'':'disabled'}>Reparieren: ${rc.map(([x,a])=>fmt(a)+' '+R[x]).join(', ')}</button>`:''}</div></div>`});
+ return h+'</div>'}
+function rTech(){const R=RN();let h='';
+ if(S.rs)h+=`<div class=pn>${S.rs.k=='x'?'Erkundet: '+TB[S.rs.b]:(S.rs.k=='w'?'Wiederaufbau: ':'Erforscht: ')+tn(S.rs.i)}, noch ${fmtT(S.rs.end-S.T)}${bar(1-(S.rs.end-S.T)/S.rs.dur)}</div>`;
+ for(let b=0;b<3;b++){h+=`<div class=pn><h2>${TB[b]}${S.rev&&S.key==b?' 🔑 enthält die Schlüsseltechnologie':S.exp[b]?' (kein Schlüssel)':''}</h2>`;
+  if(!S.rev&&!S.exp[b])h+=`<button data-a=exp data-i=${b} ${S.rs||S.res[0]<100*kS?'disabled':''}>Erkunden: ${fmt(100*kS)} ${R[0]}, ${fmtT(36*tS)}</button>`;
+  for(let k=0;k<3;k++){const i=b*3+k,c=tcost(i),ok=c.every(([x,a])=>S.res[x]>=a),pre=k==0||S.done[i-1];
+   h+=`<div class=row><div><b>${tn(i)}</b> ${t(i)?'✓':''}<br><small>${i==KEY()?'Schlüsseltechnologie, erlaubt den Aufstieg':TD[i]}</small></div><div>${S.lost[i]?`<button data-a=reb data-i=${i} ${S.rs?'disabled':''}>Wiederaufbau</button>`:S.done[i]?'':`<button data-a=tech data-i=${i} ${ok&&pre&&!S.rs?'':'disabled'}>${c.map(([x,a])=>fmt(a)+' '+R[x]).join(', ')} · ${fmtT(tdur(i))} · ${Math.round(pOk(i)*100)} %</button>`}</div></div>`}
+  h+='</div>'}
+ return h+`<div class=pn><small>Erkenntnispunkte: ${S.E} (Kosten −${Math.round(Math.min(.3,.01*S.E)*100)} %). Bei Fehlschlag steigt die Chance um 15 % pro Versuch.</small></div>`}
+function rFight(){const p=pl(),f=S.f,V=Math.min(.4,.02*S.V),b=E[S.s-1][3];
+ let h=`<div class=pn><h2>Dein Stamm</h2>Angriff ${fmt(p.A)} · Leben ${fmt(p.H)} · Verteidigung ${p.D}<br><small>Kriegserfahrung: +${Math.round(V*100)} % Angriff gegen ${b}. Wellen gewonnen: ${S.wonT}.</small></div><div class=pn><h2>${b}</h2>${ic('boss',6)}`;
+ if(S.bd)h+='Besiegt. Der Weg zum Aufstieg ist frei.';
+ else if(f)h+=`Phase ${f.ph}/${at(NP)}${f.st>0?' <b class=bad>Betäubt!</b>':''}<br><small>Boss</small>${bar(f.hp/f.mx,'var(--bad)')}<small>Stamm</small>${bar(f.h/p.H)}`;
+ else h+=`${S.B>=50?'Der Boss kann herausgefordert werden (Beute +10 %, kein Aufschub).':'Die Bedrohung muss auf 50 % steigen.'}<br><button data-a=boss ${S.B>=50?'':'disabled'}>Herausfordern</button>`;
+ return h+`<br><button data-a=skill ${S.T>=S.scd?'':'disabled'}>Kriegsruf: +50 % Angriff, 10 s${S.T<S.scd?' ('+fmtT(S.scd-S.T)+')':''}</button></div>`}
+function rAsc(){const ab=Math.max(.5,.8-.05*(t(1)?1:0)),W=Math.floor(Math.sqrt(S.tot[0]/(1000*kS))),w0=S.wis[S.s]||0;
+ return `<div class=pn><h2>Aufstieg${S.s<32?': '+E[S.s][0]:''}</h2><div>${S.done[KEY()]?'✓':'✗'} Schlüsseltechnologie: ${tn(KEY())}</div><div>${S.bd?'✓':'✗'} Endboss besiegt</div><div>${S.res[0]>=100*kS?'✓':'✗'} Ritual: ${fmt(100*kS)} ${RN()[0]} vorhanden, ${Math.round(ab*100)} % der Vorräte werden geopfert</div><button data-a=asc ${canAsc()?'':'disabled'}>Aufstiegsritual</button></div>
+<div class=pn><h2>Erbe und Weisheit</h2>Erbe-Bonus ×${erb().toFixed(2)} · Erbe-Punkte ${S.eP} · Erfolge ${achN()}/${AC.length} (+${achN()} %)<br>Weisheit gesamt ${wsum()}. Neustart dieser Stufe bringt ${W} (bisher ${w0}).<br><button data-a=wis ${W>w0?'':'disabled'}>Stufe neu starten</button></div>
+<div class=pn><button data-a=save>Speichern</button> <button data-a=reset>Spielstand löschen</button><br><small>Automatisch gespeichert. Offline-Fortschritt bis ${at(OFF)} h.</small></div>`}
+function render(){
+ if(S.win){$('view').innerHTML='<div class=pn><h2>Alle 32 Zeitalter vollendet.</h2>Die Menschheit hat sich über das Universum hinaus entwickelt.</div>';return}
+ document.documentElement.style.setProperty('--h',95+(S.s-1)*6.2);
+ $('era').textContent=`Zeitalter ${S.s} von 32: ${E[S.s-1][0]}`;
+ $('tl').innerHTML=E.map((e,i)=>`<i class="${i<S.s-1?'d':i==S.s-1?'c':''}" title="${e[0]}"></i>`).join('');
+ $('spd').innerHTML='Tempo '+[1,10,100].map(v=>`<button data-a=spd data-v=${v} class="${spd==v?'on':''}">×${v}</button>`).join(' ');
+ $('warn').textContent=S.pe?`⚠ ${EW[S.pe.k]} (in ${fmtT(S.pe.at-S.T)})`:'';
+ $('tabs').innerHTML=[['b','Gebäude'],['t','Forschung'],['k','Kampf'],['a','Aufstieg']].map(([k,n])=>`<button data-a=tab data-v=${k} class="${tab==k?'on':''}">${n}</button>`).join('');
+ scene();rSide();$('view').innerHTML={b:rBuild,t:rTech,k:rFight,a:rAsc}[tab]()}
+// ---------- Start ----------
+function h(e){const b=e.target.closest('[data-a]');if(!b||b.disabled)return;if(e.type=='click'&&e.detail)return;act(b.dataset.a,+b.dataset.i,b.dataset.v)}
+document.addEventListener('pointerdown',h);document.addEventListener('click',h);
+try{const x=JSON.parse(localStorage.getItem('eh_save_1'));if(x&&x.s){S=x;setSc();S.f=null;S.pe=null;const o=(Date.now()-S.sv)/1000;if(o>20)offline(o)}}catch(e){S=null}
+if(!S)fresh(1);
+setInterval(()=>{const n=performance.now(),dt=Math.min((n-last)/1000,30)*spd;last=n;if(S.win)return;for(let r=dt;r>0;r-=.5)tick(Math.min(.5,r))},100);
+setInterval(render,250);
+setInterval(()=>{S.sv=Date.now();save()},5000);
+addEventListener('beforeunload',()=>{S.sv=Date.now();save()});
+render();
+</script>
 </body>
 </html>
